@@ -1,0 +1,66 @@
+{
+  "name": "lens-mcp",
+  "version": "0.1.0",
+  "description": "A framework-agnostic MCP auditing, token optimization and runtime observability toolkit.",
+  "main": "dist/index.js",
+  "scripts": {
+    "test": "npm run build && vitest run",
+    "build": "tsc",
+    "dev": "tsx src/demo.ts",
+    "test:watch": "vitest",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "token-optimization",
+    "observability",
+    "ai-agents",
+    "llm",
+    "mcp-proxy",
+    "developer-tools",
+    "token-auditor"
+  ],
+  "author": "Arijit Sengupta",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^15.1.0",
+    "js-tiktoken": "^1.0.21",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  },
+  "types": "dist/index.d.ts",
+  "bin": {
+    "lens-mcp": "dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/audit",
+    "dist/client",
+    "dist/proxy",
+    "dist/utils",
+    "dist/index.js",
+    "dist/index.d.ts",
+    "dist/cli.js"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/arijit1/lens-mcp.git"
+  },
+  "homepage": "https://github.com/arijit1/lens-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/arijit1/lens-mcp/issues"
+  }
+}
