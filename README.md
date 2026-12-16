@@ -248,4 +248,4 @@ MIT
 
 ## Author
 
-Arijit Sengupta
+Arijit Sengupta || https://www.linkedin.com/in/arijit-sengupta-/
