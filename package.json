@@ -1,5 +1,5 @@
 {
-  "name": "lens-mcp",
+  "name": "@arijitsengupta/lens-mcp",
   "version": "0.1.0",
   "description": "A framework-agnostic MCP auditing, token optimization and runtime observability toolkit.",
   "main": "dist/index.js",
@@ -25,6 +25,7 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
+    "@arijitsengupta/lens-mcp": "^0.1.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "commander": "^15.1.0",
     "js-tiktoken": "^1.0.21",
@@ -62,5 +63,8 @@
   "homepage": "https://github.com/arijit1/lens-mcp#readme",
   "bugs": {
     "url": "https://github.com/arijit1/lens-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
