@@ -249,5 +249,3 @@ MIT
 ## Author
 
 Arijit Sengupta
-
-Built under SYNTHLOOM.
