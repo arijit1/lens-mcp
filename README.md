@@ -31,7 +31,7 @@ Lens MCP provides visibility into these questions through static analysis, optim
 ## Installation
 
 ```bash
-npm install lens-mcp
+npm i @arijitsengupta/lens-mcp
 ```
 
 Alternatively, use the CLI directly:
