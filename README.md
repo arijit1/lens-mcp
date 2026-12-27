@@ -103,6 +103,41 @@ npx lens-mcp proxy \
 
 By default, the proxy uses the `original` strategy. Optimization must be explicitly enabled.
 
+### Pending request tracking
+
+The STDIO proxy expires unanswered request tracking after **60,000 ms** by default.
+Set `--request-timeout <ms>` on `lens-mcp proxy`, or set
+`MCP_LENS_REQUEST_TIMEOUT_MS` when launching the CLI or compiled proxy directly.
+The CLI option takes precedence over the environment. Values must be whole
+milliseconds from 1 through 2,147,483,647; invalid values fail before starting
+an upstream process.
+
+```bash
+lens-mcp proxy --request-timeout 120000 --log ./logs/metrics.jsonl -- node server.js
+```
+
+This is a **tracking timeout**, not an upstream execution deadline. It does not
+send a cancellation, retry the request, kill the server, or produce a JSON-RPC
+error. Responses arriving after tracking expires are forwarded unchanged and
+are no longer measured or optimized (including late `tools/list` responses).
+Increase the timeout if long-running requests must remain correlated.
+
+An MCP `notifications/cancelled` notification removes tracking for its matching
+`params.requestId`; numeric and string IDs remain distinct. The notification,
+including its reason, is forwarded unchanged, and the upstream server decides
+whether to cancel execution. Unknown or invalid cancellation IDs do not affect
+other requests. Completion, cancellation and expiry remove the entry and its
+timer. Upstream close/error and termination clear all tracking. Client EOF
+ends upstream input but keeps tracking until responses drain, expiry or shutdown.
+
+Timeout and cancellation events appear on stderr and in the optional JSONL log
+as `request_timeout` and `request_cancelled`. They include method, elapsed
+`latencyMs`, request token/byte counts and remaining `pendingRequests`, but no
+request IDs, raw arguments, results or cancellation reasons. These events report
+tracking lifecycle, **not** tool failure or successful upstream cancellation.
+Startup metrics include the effective `requestTimeoutMs`. Existing correlated
+response metrics remain unchanged.
+
 ## Programmatic Usage
 
 Lens MCP can also be used as a Node.js library.

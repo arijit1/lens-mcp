@@ -8,6 +8,11 @@ import {
 
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { logMetrics } from "../utils/metrics-logger.js";
+import {
+  PendingRequests,
+  parseRequestTimeout,
+  type PendingRequest,
+} from "./pending-requests.js";
 
 
 const [command, ...args] = process.argv.slice(2);
@@ -35,28 +40,47 @@ if (!validStrategies.includes(strategy)) {
   process.exit(1);
 }
 
+let requestTimeoutMs: number;
+try {
+  requestTimeoutMs = parseRequestTimeout(process.env.MCP_LENS_REQUEST_TIMEOUT_MS);
+} catch (error) {
+  console.error("[MCP Lens]", error instanceof Error ? error.message : "Invalid request timeout");
+  process.exit(1);
+}
+
 console.error("[MCP Lens] Strategy:", strategy);
 
 const upstream = spawn(command, args, {
   stdio: ["pipe", "pipe", "pipe"],
 });
 
-const pendingRequests = new Map<
-  string | number,
-  {
-    method: string;
-    startedAt: number;
-    requestTokens: number;
-    requestBytes: number;
-    toolName?: string;
-  }
->();
+function logTrackingEnd(
+  event: "request_timeout" | "request_cancelled",
+  request: PendingRequest,
+): void {
+  const metrics = {
+    event,
+    strategy,
+    method: request.method,
+    latencyMs: Number((performance.now() - request.startedAt).toFixed(2)),
+    requestTokens: request.requestTokens,
+    requestBytes: request.requestBytes,
+    pendingRequests: pendingRequests.size,
+  };
+  console.error("[MCP Lens] Metrics:", JSON.stringify(metrics));
+  logMetrics(metrics);
+}
+
+const pendingRequests = new PendingRequests(requestTimeoutMs, request => {
+  logTrackingEnd("request_timeout", request);
+});
 
 console.error("[MCP Lens] Proxy started");
 logMetrics({
   event: "proxy_started",
   strategy,
   nodeVersion: process.version,
+  requestTimeoutMs,
 });
 
 console.error("[MCP Lens] Upstream:", command, ...args);
@@ -69,6 +93,14 @@ const clientReader = createInterface({
 clientReader.on("line", (line) => {
   try {
     const message = JSON.parse(line);
+
+    if (message.method === "notifications/cancelled" && message.id === undefined) {
+      const id = message.params?.requestId;
+      if (typeof id === "string" || typeof id === "number") {
+        const request = pendingRequests.take(id);
+        if (request) logTrackingEnd("request_cancelled", request);
+      }
+    }
 
     if (message.method) {
       console.error(
@@ -100,6 +132,7 @@ clientReader.on("line", (line) => {
 });
 
 clientReader.on("close", () => {
+  // Keep tracking while upstream drains responses after client EOF.
   upstream.stdin.end();
 });
 
@@ -115,13 +148,11 @@ serverReader.on("line", (line) => {
     const message = JSON.parse(line);
 
     if (!message.method) {
-      const request = pendingRequests.get(message.id);
+      const request = pendingRequests.take(message.id);
 
       if (request) {
         const latency =
           performance.now() - request.startedAt;
-
-        pendingRequests.delete(message.id);
 
         // Optimize tool discovery responses only
         if (
@@ -179,6 +210,7 @@ serverReader.on("line", (line) => {
 upstream.stderr.pipe(process.stderr);
 
 upstream.on("error", (error) => {
+  pendingRequests.clear();
   console.error("[MCP Lens] Upstream error:", error.message);
   process.exit(1);
 });
@@ -201,10 +233,14 @@ upstream.on("close", (code) => {
   process.exitCode = code ?? 1;
 });
 
+process.on("exit", () => pendingRequests.clear());
+
 process.on("SIGINT", () => {
+  pendingRequests.clear();
   upstream.kill("SIGINT");
 });
 
 process.on("SIGTERM", () => {
+  pendingRequests.clear();
   upstream.kill("SIGTERM");
 });

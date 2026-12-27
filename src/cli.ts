@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from "commander";
+import { parseRequestTimeout } from "./proxy/pending-requests.js";
 import {
   discoverTools,
   auditServer,
@@ -143,6 +144,10 @@ program
     "original"
   )
   .option("--log <path>", "Metrics JSONL file path")
+  .option(
+    "--request-timeout <ms>",
+    "Request tracking timeout in milliseconds (default: 60000; does not cancel execution)"
+  )
   .action((command, args, options) => {
     const validStrategies = [
       "original",
@@ -152,6 +157,17 @@ program
 
     if (!validStrategies.includes(options.strategy)) {
       console.error("[MCP Lens] Invalid strategy");
+      process.exitCode = 1;
+      return;
+    }
+
+    let requestTimeoutMs: number;
+    try {
+      requestTimeoutMs = parseRequestTimeout(
+        options.requestTimeout ?? process.env.MCP_LENS_REQUEST_TIMEOUT_MS
+      );
+    } catch (error) {
+      console.error("[MCP Lens]", error instanceof Error ? error.message : "Invalid request timeout");
       process.exitCode = 1;
       return;
     }
@@ -168,6 +184,7 @@ program
         env: {
           ...process.env,
           MCP_LENS_STRATEGY: options.strategy,
+          MCP_LENS_REQUEST_TIMEOUT_MS: String(requestTimeoutMs),
           MCP_LENS_LOG_PATH:
             options.log ??
             process.env.MCP_LENS_LOG_PATH ??

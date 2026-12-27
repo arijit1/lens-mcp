@@ -93,7 +93,7 @@ sequenceDiagram
 
 The CLI launches the compiled proxy using the active Node executable. The proxy starts the upstream server with piped stdin/stdout/stderr, reads one line at a time and keeps a process-local map keyed by string or numeric request IDs. Requests, notifications and unrelated messages are forwarded. Optimization is restricted to correlated `tools/list` responses containing a tool array. Other responses, including tool execution results, are not intentionally transformed. If response parsing, optimization or token measurement fails, the proxy falls back to the original line.
 
-The current implementation logs diagnostic messages to stderr and reserves stdout for protocol traffic. It ends upstream input on host EOF, forwards termination signals and clears pending requests on upstream close. These mechanisms are initial lifecycle handling, not a guarantee against orphan processes, stream backpressure or all failure modes.
+The current implementation logs diagnostic messages to stderr and reserves stdout for protocol traffic. It ends upstream input on host EOF, forwards termination signals and clears pending entries and timers on upstream close/error and termination. Tracking is retained after host EOF to correlate responses while upstream stdout drains. Pending tracking expires after a configurable 60-second default or is removed by a matching client `notifications/cancelled` notification. Timeout expiry never cancels execution; late responses are forwarded unchanged without correlation or optimization. These mechanisms are initial lifecycle handling, not a guarantee against orphan processes, stream backpressure or all failure modes.
 
 ## 6. Optimization strategy contract
 
@@ -125,7 +125,7 @@ npx --yes @arijitsengupta/lens-mcp@0.1.0 proxy --strategy original --log ./logs/
 
 The commands require an existing trusted STDIO MCP server. The `--` separator separates Lens MCP options from upstream command arguments.
 
-The compiled proxy reads `MCP_LENS_STRATEGY` (defaults to `original`) and `MCP_LENS_LOG_PATH` (unset means no persistent logging). The CLI passes its strategy option and optional log path to the proxy process. Do not rename these variables without considering existing integrations.
+The compiled proxy reads `MCP_LENS_STRATEGY` (defaults to `original`) and `MCP_LENS_LOG_PATH` (unset means no persistent logging). It also reads `MCP_LENS_REQUEST_TIMEOUT_MS` (default 60000; integer milliseconds from 1 to 2147483647). The CLI `--request-timeout` option overrides this environment variable. The CLI passes its strategy, effective tracking timeout and optional log path to the proxy process. Do not rename these variables without considering existing integrations.
 
 The library exports `discoverTools`, `auditTool`, `auditServer`, `analyzeSchema`, `simulateOptimization`, `optimizeTool`, `countTokens` and the TypeScript type `OptimizationStrategy`. See the source signatures rather than assuming support for other transports or options.
 
